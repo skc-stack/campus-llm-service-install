@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+.venv/
+venv/
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Secrets -- defensive guardrails even if a contributor accidentally adds one
+*.key
+*.pem
+*.env
+.env
+.env.*
+
+# Local probe artifacts
+*.log
+*.pid
+nohup.out

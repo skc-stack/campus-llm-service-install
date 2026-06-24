@@ -1,0 +1,51 @@
+# qwen36.service template
+# Apply per DGX node: substitute <N>, <LAN_IP>, <DEPLOY_USER> to match your cluster.
+#
+# Deployment steps (run on each DGX):
+#   1. sed -e 's|<LAN_IP>|10.0.0.X|' \
+#          -e 's|<N>|X|' \
+#          -e 's|<DEPLOY_USER>|your-user|' \
+#          qwen36.service | sudo tee /etc/systemd/system/qwen36.service
+#   2. sudo systemctl daemon-reload
+#   3. sudo systemctl enable --now qwen36
+#   4. sudo systemctl status qwen36
+#
+# Key design decisions (see docs for rationale):
+#   - --reasoning-parser is DELIBERATELY OMITTED to avoid HTTP 499 with
+#     some streaming clients (notably Claude Code). Enable only if your
+#     clients handle reasoning_content correctly.
+#   - --enable-auto-tool-choice + --tool-call-parser qwen3_xml enable
+#     tool use / function calling.
+#   - --host is bound to the LAN IP (NOT 0.0.0.0). Use ufw to allow
+#     only the LB subnet (e.g., 10.0.0.0/24) to reach port 8000.
+
+[Unit]
+Description=Qwen3.6 NVFP4 vLLM (DGX <N>, <LAN_IP>)
+After=network.target
+
+[Service]
+User=<DEPLOY_USER>
+WorkingDirectory=/home/<DEPLOY_USER>/vllm-qwen36
+EnvironmentFile=/home/<DEPLOY_USER>/.qwen36_env
+
+ExecStart=/home/<DEPLOY_USER>/vllm-qwen36/.venv/bin/vllm serve \
+  nvidia/Qwen3.6-35B-A3B-NVFP4 \
+  --host <LAN_IP> \
+  --port 8000 \
+  --tensor-parallel-size 1 \
+  --trust-remote-code \
+  --dtype auto \
+  --quantization modelopt \
+  --kv-cache-dtype fp8 \
+  --attention-backend flashinfer \
+  --moe-backend marlin \
+  --enable-auto-tool-choice \
+  --tool-call-parser qwen3_xml \
+  --served-model-name nvidia/Qwen3.6-35B-A3B-NVFP4 \
+  --api-key "${VLLM_API_KEY}"
+
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
